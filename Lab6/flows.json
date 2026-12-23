@@ -1,0 +1,411 @@
+[
+  {
+    "id": "6a11000000000001",
+    "type": "tab",
+    "label": "Lab 6 · Моніторинг",
+    "disabled": false,
+    "info": "ESP32-CAM · ІА-41 · варіант 11. Вологість вимірює DHT21, CO₂ моделюється потенціометром. Панель /dashboard/lab6. Файл БД задається у конфігурації SQLite. На іншому ПК змініть шлях до Deploy."
+  },
+  {
+    "id": "6a11000000000002",
+    "type": "mqtt-broker",
+    "name": "Mosquitto · public",
+    "broker": "test.mosquitto.org",
+    "port": "1883",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "closeTopic": "",
+    "closeQos": "0",
+    "closePayload": "",
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": ""
+  },
+  {
+    "id": "6a11000000000003",
+    "type": "sqlitedb",
+    "db": "D:/IoT/Software/Lab6/telemetry.db",
+    "mode": "RWC"
+  },
+  {
+    "id": "6a11000000000004",
+    "type": "ui-base",
+    "name": "ІА-41 · IoT",
+    "path": "/dashboard",
+    "appIcon": "",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-notification",
+      "ui-control"
+    ],
+    "showPathInSidebar": false,
+    "headerContent": "page",
+    "navigationStyle": "none",
+    "titleBarStyle": "hidden",
+    "showReconnectNotification": true,
+    "notificationDisplayTime": 2,
+    "showDisconnectNotification": true,
+    "allowInstall": false,
+    "allowDebugView": false
+  },
+  {
+    "id": "6a11000000000005",
+    "type": "ui-theme",
+    "name": "Графіт",
+    "colors": {
+      "surface": "#131e2e",
+      "primary": "#5eead4",
+      "bgPage": "#0a101c",
+      "groupBg": "#0a101c",
+      "groupOutline": "#0a101c"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "12px",
+      "groupGap": "8px",
+      "groupBorderRadius": "12px",
+      "widgetGap": "8px"
+    }
+  },
+  {
+    "id": "6a11000000000006",
+    "type": "ui-page",
+    "name": "Моніторинг повітря",
+    "ui": "6a11000000000004",
+    "path": "/lab6",
+    "icon": "sensors",
+    "layout": "grid",
+    "theme": "6a11000000000005",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": 0,
+        "cols": 12
+      }
+    ],
+    "order": 1,
+    "className": "",
+    "visible": "true",
+    "disabled": "false"
+  },
+  {
+    "id": "6a11000000000007",
+    "type": "ui-group",
+    "name": "ESP32-CAM",
+    "page": "6a11000000000006",
+    "width": 12,
+    "height": 1,
+    "order": 1,
+    "showTitle": false,
+    "visible": true,
+    "disabled": false,
+    "groupType": "default",
+    "className": ""
+  },
+  {
+    "id": "6a11000000000008",
+    "type": "comment",
+    "z": "6a11000000000001",
+    "name": "01   /   Приймання телеметрії",
+    "info": "",
+    "x": 180,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "6a1100000000000a",
+    "type": "mqtt in",
+    "z": "6a11000000000001",
+    "name": "ESP32-CAM",
+    "topic": "iis/ia-41/node-11/telemetry",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "6a11000000000002",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 120,
+    "y": 110,
+    "wires": [
+      [
+        "6a11000000000009"
+      ]
+    ]
+  },
+  {
+    "id": "6a11000000000009",
+    "type": "function",
+    "z": "6a11000000000001",
+    "name": "Перевірка даних",
+    "func": "const d = msg.payload\nif (!d || d.device !== 'node-11' ||\n    !Number.isFinite(d.humidity) || d.humidity < 0 || d.humidity > 100 ||\n    !Number.isInteger(d.co2) || d.co2 < 400 || d.co2 > 2000 ||\n    !Number.isSafeInteger(d.seq) || d.seq < 0 ||\n    !Number.isInteger(d.ts) || d.ts < 1704067200 || d.ts > Date.now()/1000 + 10) {\n    node.status({fill:'yellow',shape:'ring',text:'Некоректний пакет'})\n    return null\n}\nconst row = {ts:d.ts, seq:d.seq, humidity:Math.round(d.humidity*10)/10, co2:d.co2}\nnode.status({fill:'green',shape:'dot',text:'node-11 · #'+row.seq})\nconst write = {params:{$ts:row.ts,$seq:row.seq,$h:row.humidity,$c:row.co2}}\nreturn [write, {topic:'live',payload:row}]",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 340,
+    "y": 110,
+    "wires": [
+      [
+        "6a1100000000000b"
+      ],
+      [
+        "6a1100000000000c"
+      ]
+    ]
+  },
+  {
+    "id": "6a1100000000000b",
+    "type": "sqlite",
+    "z": "6a11000000000001",
+    "name": "Запис у SQLite",
+    "mydb": "6a11000000000003",
+    "sqlquery": "prepared",
+    "sql": "INSERT OR IGNORE INTO readings (ts,seq,humidity,co2)\nVALUES ($ts,$seq,$h,$c)",
+    "x": 590,
+    "y": 80,
+    "wires": [
+      [
+        "6a1100000000000d"
+      ]
+    ]
+  },
+  {
+    "id": "6a1100000000000e",
+    "type": "comment",
+    "z": "6a11000000000001",
+    "name": "02   /   Історія та розмах за 120 с",
+    "info": "",
+    "x": 190,
+    "y": 220,
+    "wires": []
+  },
+  {
+    "id": "6a11000000000010",
+    "type": "inject",
+    "z": "6a11000000000001",
+    "name": "При запуску",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 0.1,
+    "payload": "",
+    "payloadType": "date",
+    "x": 120,
+    "y": 280,
+    "wires": [
+      [
+        "6a1100000000000f"
+      ]
+    ]
+  },
+  {
+    "id": "6a1100000000000f",
+    "type": "sqlite",
+    "z": "6a11000000000001",
+    "name": "Створення таблиці",
+    "mydb": "6a11000000000003",
+    "sqlquery": "fixed",
+    "sql": "CREATE TABLE IF NOT EXISTS readings (\n    ts INTEGER NOT NULL,\n    seq INTEGER NOT NULL,\n    humidity REAL NOT NULL,\n    co2 INTEGER NOT NULL,\n    PRIMARY KEY (ts,seq)\n)",
+    "x": 350,
+    "y": 280,
+    "wires": [
+      [
+        "6a1100000000000d"
+      ]
+    ]
+  },
+  {
+    "id": "6a11000000000011",
+    "type": "inject",
+    "z": "6a11000000000001",
+    "name": "Кожні 3 с",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "3",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "payload": "",
+    "payloadType": "date",
+    "x": 350,
+    "y": 360,
+    "wires": [
+      [
+        "6a1100000000000d"
+      ]
+    ]
+  },
+  {
+    "id": "6a1100000000000d",
+    "type": "sqlite",
+    "z": "6a11000000000001",
+    "name": "Історія + MAX − MIN",
+    "mydb": "6a11000000000003",
+    "sqlquery": "fixed",
+    "sql": "WITH stats AS (\n    SELECT COUNT(*) AS n,\n           ROUND(MAX(humidity)-MIN(humidity),1) AS dh,\n           MAX(co2)-MIN(co2) AS dc\n    FROM readings\n    WHERE ts BETWEEN unixepoch()-120 AND unixepoch()\n)\nSELECT ts, seq, humidity, co2, n, dh, dc\nFROM readings CROSS JOIN stats\nWHERE ts >= min(unixepoch()-900, (SELECT MAX(ts) FROM readings))\nORDER BY ts, seq",
+    "x": 610,
+    "y": 280,
+    "wires": [
+      [
+        "6a11000000000012"
+      ]
+    ]
+  },
+  {
+    "id": "6a11000000000012",
+    "type": "function",
+    "z": "6a11000000000001",
+    "name": "Підготовка графіків",
+    "func": "const rows = msg.payload\nconst last = rows[rows.length-1]\nconst points = rows.filter(r=>r.ts >= Date.now()/1000-900)\n    .map(r=>[r.ts, r.humidity, r.co2])\nreturn {topic:'history',payload:{last, points, n:last?.n || 0, dh:last?.dh, dc:last?.dc}}",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 860,
+    "y": 280,
+    "wires": [
+      [
+        "6a1100000000000c"
+      ]
+    ]
+  },
+  {
+    "id": "6a1100000000000c",
+    "type": "function",
+    "z": "6a11000000000001",
+    "name": "Цифровий двійник",
+    "func": "let last = context.get('last')\nconst sample = msg.topic === 'live' ? msg.payload : msg.payload.last\nif (sample && (!last || sample.ts > last.ts ||\n    (sample.ts === last.ts && sample.seq >= last.seq))) {\n    last = sample\n    context.set('last', last)\n}\nif (msg.topic === 'history') context.set('history', msg.payload)\nconst history = context.get('history') || {points:[], n:0}\nreturn {payload:{...history, last}}",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 860,
+    "y": 160,
+    "wires": [
+      [
+        "6a11000000000013"
+      ]
+    ]
+  },
+  {
+    "id": "6a11000000000014",
+    "type": "comment",
+    "z": "6a11000000000001",
+    "name": "03   /   Експорт архіву",
+    "info": "",
+    "x": 150,
+    "y": 450,
+    "wires": []
+  },
+  {
+    "id": "6a11000000000016",
+    "type": "http in",
+    "z": "6a11000000000001",
+    "name": "Завантажити CSV",
+    "url": "/lab6/telemetry.csv",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 140,
+    "y": 510,
+    "wires": [
+      [
+        "6a11000000000015"
+      ]
+    ]
+  },
+  {
+    "id": "6a11000000000015",
+    "type": "sqlite",
+    "z": "6a11000000000001",
+    "name": "Повний архів",
+    "mydb": "6a11000000000003",
+    "sqlquery": "fixed",
+    "sql": "SELECT ts, seq, humidity, co2 FROM readings ORDER BY ts, seq",
+    "x": 380,
+    "y": 510,
+    "wires": [
+      [
+        "6a11000000000017"
+      ]
+    ]
+  },
+  {
+    "id": "6a11000000000017",
+    "type": "function",
+    "z": "6a11000000000001",
+    "name": "Формат CSV",
+    "func": "msg.headers = {\n    'Content-Type':'text/csv; charset=utf-8',\n    'Content-Disposition':'attachment; filename=\"node-11.csv\"',\n    'Cache-Control':'no-store'\n}\nconst rows = msg.payload.map(r => [r.ts,r.seq,r.humidity,r.co2].join(','))\nmsg.payload = ['ts,seq,humidity,co2', ...rows].join('\\r\\n') + '\\r\\n'\nreturn msg",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 610,
+    "y": 510,
+    "wires": [
+      [
+        "6a11000000000018"
+      ]
+    ]
+  },
+  {
+    "id": "6a11000000000018",
+    "type": "http response",
+    "z": "6a11000000000001",
+    "name": "Відповідь",
+    "statusCode": "",
+    "headers": {},
+    "x": 860,
+    "y": 510,
+    "wires": []
+  },
+  {
+    "id": "6a11000000000013",
+    "type": "ui-template",
+    "z": "6a11000000000001",
+    "name": "Панель моніторингу",
+    "group": "6a11000000000007",
+    "page": "",
+    "ui": "",
+    "order": 1,
+    "width": 12,
+    "height": 0,
+    "head": "",
+    "format": "<template>\n  <main class=\"air6\">\n    <header>\n      <div><small>ІА-41　 /　 ESP32-CAM　 /　 NODE-11</small><h1>Моніторинг повітря</h1></div>\n      <a href=\"/lab6/telemetry.csv\" download>↓　Архів CSV</a>\n    </header>\n    <div class=\"twin\">\n      <b :class=\"{on:online}\">●　{{ online ? 'Online' : 'Offline' }}</b>\n      <span>Цифровий двійник</span>\n      <span>{{ last ? 'Останній вимір　' + date(last.ts) : 'Очікуємо перший пакет' }}</span>\n      <span v-if=\"last\">Пакет № {{ last.seq }}</span>\n    </div>\n    <div class=\"meters\">\n      <section v-for=\"m in metrics\" :key=\"m.key\" :style=\"{'--accent':m.color}\">\n        <small>{{m.source}}</small>\n        <h2>{{m.title}}</h2>\n        <svg viewBox=\"0 0 320 164\" class=\"dial\" role=\"img\" :aria-label=\"m.title\">\n          <path d=\"M40 138 A120 120 0 0 1 280 138\" stroke=\"#29394f\"/>\n          <path v-if=\"last\" d=\"M40 138 A120 120 0 0 1 280 138\" pathLength=\"100\" :stroke=\"m.color\" :stroke-dasharray=\"percent(m)+' 100'\"/>\n          <text x=\"160\" y=\"103\" class=\"value\">{{last ? fmt(last[m.key],m) : '—'}}</text>\n          <text x=\"160\" y=\"130\">{{m.unit}}</text>\n          <text x=\"40\" y=\"161\">{{m.min}}</text><text x=\"280\" y=\"161\">{{m.max}}</text>\n        </svg>\n        <div class=\"delta\" :class=\"{high: data.n && data[m.delta] >= m.limit}\">\n          <span>Розмах за 120 с</span><b>{{data.n ? fmt(data[m.delta],m) : '—'}} {{m.du}}</b>\n        </div>\n        <div class=\"history\"><span>Останні 15 хв</span><span>{{m.unit}}</span></div>\n        <svg viewBox=\"0 0 450 175\" class=\"plot\" role=\"img\" :aria-label=\"'Історія · '+m.title\">\n          <g v-for=\"k in [0,1,2,3,4]\" :key=\"k\">\n            <line x1=\"42\" x2=\"440\" :y1=\"12+k*33\" :y2=\"12+k*33\" stroke=\"#28384b\"/>\n            <text x=\"33\" :y=\"16+k*33\" text-anchor=\"end\">{{m.max-k*(m.max-m.min)/4}}</text>\n          </g>\n          <path :d=\"line(m)\" stroke-width=\"2.4\" fill=\"none\" :stroke=\"m.color\" stroke-linejoin=\"round\"/>\n          <circle v-for=\"p in points\" :key=\"p[0]\" :cx=\"x(p)\" :cy=\"y(p,m)\" :fill=\"m.color\" r=\"1.9\">\n            <title>{{date(p[0])}} · {{fmt(p[m.i],m)}} {{m.unit}}</title>\n          </circle>\n          <text v-if=\"!points.length\" x=\"241\" y=\"68\" text-anchor=\"middle\">Немає вимірів за цей період</text>\n          <text v-for=\"k in [0,1,2,3]\" :key=\"'t'+k\" :x=\"42+k*132.66\" y=\"167\" :text-anchor=\"k===0?'start':k===3?'end':'middle'\">{{time(now-900+k*300)}}</text>\n        </svg>\n      </section>\n    </div>\n    <footer>У вікні 120 с — {{data.n || 0}} вимірів. Червоним позначено розмах від 10 в. п. або 500 ppm.</footer>\n  </main>\n</template>\n\n<script>\nexport default {\n  data() {\n    return {\n      now: Math.floor(Date.now()/1000),\n      metrics: [\n        {key:'humidity',title:'Відносна вологість',source:'DHT21 · ВИМІРЮВАННЯ',i:1,min:0,max:100,unit:'%',du:'в. п.',delta:'dh',limit:10,color:'#49ddcc'},\n        {key:'co2',title:'Концентрація CO₂',source:'ADS1115 · ІМІТАЦІЯ',i:2,min:400,max:2000,unit:'ppm',du:'ppm',delta:'dc',limit:500,color:'#a9a4ff'}\n      ]\n    }\n  },\n  mounted() { this.timer=setInterval(()=>{this.now=Math.floor(Date.now()/1000)},1000) },\n  unmounted() { clearInterval(this.timer) },\n  computed: {\n    data() { return this.msg?.payload || {} },\n    last() { return this.data.last },\n    online() { return this.last && this.now-this.last.ts < 15 },\n    points() { return (this.data.points || []).filter(p=>p[0]>=this.now-900) }\n  },\n  methods: {\n    fmt(v,m) { return v.toFixed(m.i===1?1:0).replace('.',',') },\n    time(t) { return new Date(t*1000).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}) },\n    date(t) { return new Date(t*1000).toLocaleString('uk-UA') },\n    percent(m) { return 100*(this.last[m.key]-m.min)/(m.max-m.min) },\n    x(p) { return 440-398*Math.max(0,this.now-p[0])/900 },\n    y(p,m) { return 144-132*(p[m.i]-m.min)/(m.max-m.min) },\n    line(m) {\n      return this.points.map((p,i,a)=>(!i || p[0]-a[i-1][0]>9?'M':'L')+this.x(p)+' '+this.y(p,m)).join(' ')\n    }\n  }\n}\n</script>\n\n<style>\n.air6{max-width:1120px;margin:auto;color:#edf5ff;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:12px}\n.air6 header,.air6 .delta,.air6 .history,.air6 .twin{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}\n.air6 small{color:var(--accent,#9bafca);letter-spacing:1.6px;font-size:11px;font-weight:650}\n.air6 h1{font-size:clamp(24px,3vw,34px);letter-spacing:-1px;margin:4px 0}\n.air6 h2{font-size:21px;margin:4px 0 0}\n.air6 a,.air6 .twin,.air6 section{background:#121e2e;border:1px solid #253549;border-radius:16px}\n.air6 a{color:#edf5ff;text-decoration:none;padding:10px 17px;border-radius:9px}\n.air6 a:hover{border-color:#49ddcc}\n.air6 .twin{margin:18px 0;padding:14px 20px;color:#bbcadc;justify-content:flex-start;gap:12px 26px}\n.air6 .twin b{color:#ff928b}\n.air6 .twin .on{color:#68e3ac}\n.air6 .meters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}\n.air6 section{padding:22px}\n.air6 svg{display:block;width:100%;fill:#a6bad1;font-size:12px}\n.air6 .dial{max-width:330px;margin:12px auto 18px;text-anchor:middle;font-size:14px}\n.air6 .dial path{fill:none;stroke-width:12;stroke-linecap:round}\n.air6 .value{font-size:46px;font-weight:650;fill:#f3f7ff}\n.air6 .delta{background:#1c2d41;padding:12px 16px;border-radius:9px;color:#d9e5f3}\n.air6 .delta b{font-size:19px;color:var(--accent)}\n.air6 .delta.high,.air6 .high b{color:#ffb1ac;background:#44232f}\n.air6 .history,.air6 footer{color:#9eb1c8;font-size:13px;margin:18px 0 8px}\n.air6 circle:hover{r:5}\n@media(max-width:760px){.air6 .meters{grid-template-columns:1fr}.air6{padding:0}.air6 section{padding:14px}}\n</style>",
+    "storeOutMessages": false,
+    "passthru": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 1110,
+    "y": 160,
+    "wires": [
+      []
+    ]
+  }
+]
