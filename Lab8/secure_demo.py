@@ -132,14 +132,6 @@ def run(mode, cmd):
         connect()
         if mode == "listen":
             client.loop_forever()
-        elif mode == "demo":
-            steps = [("send", "ON"), ("tamper", "OFF"), ("wrong", "OFF"), ("send", "OFF")]
-            for index, (action, command) in enumerate(steps):
-                if index:
-                    time.sleep(6)
-                    if client.loop(timeout=0.1) != mqtt.MQTT_ERR_SUCCESS:
-                        connect()
-                send(action, command)
         else:
             send(mode, cmd)
     finally:
@@ -147,7 +139,7 @@ def run(mode, cmd):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["setup", "test", "listen", "send", "tamper", "wrong", "demo"])
+    parser.add_argument("mode", choices=["setup", "test", "listen", "send", "tamper", "wrong"])
     parser.add_argument("cmd", nargs="?", choices=["ON", "OFF"], type=str.upper)
     args = parser.parse_args()
     if args.mode == "setup":
