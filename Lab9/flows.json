@@ -1,0 +1,174 @@
+[
+    {
+        "id": "9a11000000000001",
+        "type": "tab",
+        "label": "Lab 9 · Розумне місто",
+        "disabled": false,
+        "info": "Запустіть bridge.py перед Deploy. Панель /city/lab9."
+    },
+    {
+        "id": "9a11000000000003",
+        "type": "sqlitedb",
+        "db": "D:/IoT/Software/Lab9/telemetry.db",
+        "mode": "RO"
+    },
+    {
+        "id": "9a11000000000004",
+        "type": "ui-base",
+        "name": "ІА-41 · Lab 9",
+        "path": "/city",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "none",
+        "titleBarStyle": "hidden",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 2,
+        "showDisconnectNotification": true,
+        "allowInstall": false,
+        "allowDebugView": false
+    },
+    {
+        "id": "9a11000000000005",
+        "type": "ui-theme",
+        "name": "Графіт",
+        "colors": {
+            "surface": "#131e2e",
+            "primary": "#5eead4",
+            "bgPage": "#0a101c",
+            "groupBg": "#0a101c",
+            "groupOutline": "#0a101c"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "8px",
+            "groupBorderRadius": "12px",
+            "widgetGap": "8px"
+        }
+    },
+    {
+        "id": "9a11000000000006",
+        "type": "ui-page",
+        "name": "Міська станція",
+        "ui": "9a11000000000004",
+        "path": "/lab9",
+        "icon": "sensors",
+        "layout": "grid",
+        "theme": "9a11000000000005",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": 0,
+                "cols": 12
+            }
+        ],
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "9a11000000000007",
+        "type": "ui-group",
+        "name": "ESP32-CAM",
+        "page": "9a11000000000006",
+        "width": 12,
+        "height": 1,
+        "order": 1,
+        "showTitle": false,
+        "className": "",
+        "visible": true,
+        "disabled": false,
+        "groupType": "default"
+    },
+    {
+        "id": "9a11000000000011",
+        "type": "inject",
+        "z": "9a11000000000001",
+        "name": "Кожну секунду",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "1",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 1,
+        "payload": "",
+        "payloadType": "date",
+        "x": 130,
+        "y": 100,
+        "wires": [
+            [
+                "9a1100000000000d"
+            ]
+        ]
+    },
+    {
+        "id": "9a1100000000000d",
+        "type": "sqlite",
+        "z": "9a11000000000001",
+        "mydb": "9a11000000000003",
+        "sqlquery": "fixed",
+        "sql": "SELECT t.*, (SELECT state FROM status WHERE id=1) AS state\nFROM telemetry t\nWHERE ts >= min(unixepoch()-900, (SELECT max(ts) FROM telemetry))\nORDER BY ts,seq",
+        "name": "Стан та історія за 15 хв",
+        "x": 390,
+        "y": 100,
+        "wires": [
+            [
+                "9a11000000000012"
+            ]
+        ]
+    },
+    {
+        "id": "9a11000000000012",
+        "type": "function",
+        "z": "9a11000000000001",
+        "name": "Цифровий двійник",
+        "func": "const rows=msg.payload;\nmsg.payload={\n  last:rows[rows.length-1] || null,\n  points:rows.map(r=>[r.ts,r.pm25,r.noise,r.temp,r.humidity]),\n  event:rows.filter(r=>r.alert).pop() || null\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 660,
+        "y": 100,
+        "wires": [
+            [
+                "9a11000000000013"
+            ]
+        ]
+    },
+    {
+        "id": "9a11000000000013",
+        "type": "ui-template",
+        "z": "9a11000000000001",
+        "group": "9a11000000000007",
+        "page": "",
+        "ui": "",
+        "name": "Панель моніторингу",
+        "order": 1,
+        "width": 12,
+        "height": 0,
+        "head": "",
+        "format": "<template>\n  <main class=\"city9\">\n    <header>\n      <div><small>ІА-41　 /　 ESP32-CAM　 /　 NODE-11</small><h1>Міська станція моніторингу</h1></div>\n    </header>\n    <div class=\"twin\">\n      <b :class=\"{on:online}\">●　{{ online ? 'Online' : 'Offline' }}</b>\n      <span>Цифровий двійник</span>\n      <template v-if=\"last\">\n        <span>{{last.eco ? 'Економія' : 'Звичайний режим'}}</span>\n        <span>v{{last.version}} · K = {{last.k}}</span>\n        <span>№ {{last.seq}} · {{date(last.ts)}}</span>\n      </template>\n      <span v-else>Очікуємо перший пакет</span>\n    </div>\n    <div class=\"meters\">\n      <section v-for=\"m in metrics\" :key=\"m.key\" :style=\"{'--accent':m.color}\">\n        <small>{{m.source}}</small>\n        <h2>{{m.title}}</h2>\n        <svg viewBox=\"0 0 320 164\" class=\"dial\" role=\"img\" :aria-label=\"m.title\">\n          <path d=\"M40 138 A120 120 0 0 1 280 138\" stroke=\"#29394f\"/>\n          <path v-if=\"last && last[m.key]!=null\" d=\"M40 138 A120 120 0 0 1 280 138\" pathLength=\"100\" :stroke=\"last[m.alarm]?'#fc7979':m.color\" :stroke-dasharray=\"percent(m)+' 100'\"/>\n          <text x=\"160\" y=\"103\" class=\"value\">{{last ? fmt(last[m.key],m) : '—'}}</text>\n          <text x=\"160\" y=\"130\">{{m.unit}}</text>\n          <text x=\"40\" y=\"161\">{{m.min}}</text><text x=\"280\" y=\"161\">{{m.max}}</text>\n        </svg>\n        <div v-if=\"m.alarm\" class=\"delta\" :class=\"{high:last && last[m.alarm]}\">\n          <span>{{last ? label(last[m.alarm],last[m.score]) : '—'}}</span>\n          <b>z = {{last?.[m.score] ?? '—'}}</b>\n        </div>\n        <div v-else class=\"delta\">\n          <span>Мін / макс</span><b>{{range(m)}}</b>\n        </div>\n        <div class=\"history\"><span>Останні 15 хв</span><span>{{m.unit}}</span></div>\n        <svg viewBox=\"0 0 450 187\" class=\"plot\" role=\"img\" :aria-label=\"'Історія · '+m.title\">\n          <g v-for=\"k in [0,1,2,3,4]\" :key=\"k\">\n            <line x1=\"64\" x2=\"440\" :y1=\"12+k*33\" :y2=\"12+k*33\" stroke=\"#28384b\"/>\n            <text x=\"56\" :y=\"18+k*33\" text-anchor=\"end\">{{tick(m,k)}}</text>\n          </g>\n          <path :d=\"line(m)\" stroke-width=\"2.4\" fill=\"none\" :stroke=\"m.color\" stroke-linejoin=\"round\"/>\n          <circle v-for=\"p in charts[m.key].valid\" :key=\"p[0]\" :cx=\"x(p)\" :cy=\"y(p,m)\" :fill=\"m.color\" r=\"1.9\">\n            <title>{{date(p[0])}} · {{fmt(p[m.i],m)}} {{m.unit}}</title>\n          </circle>\n          <text v-if=\"!charts[m.key].valid.length\" x=\"250\" y=\"68\" text-anchor=\"middle\">Немає вимірів за цей період</text>\n          <text v-for=\"k in [0,1,2,3]\" :key=\"'t'+k\" :x=\"64+k*125.33\" y=\"181\" :text-anchor=\"k===0?'start':k===3?'end':'middle'\">{{time(now-900+k*300)}}</text>\n        </svg>\n      </section>\n    </div>\n    <footer>Умовні пороги · PM2.5 понад 50 мкг/м³ · Шум понад 70 дБ\n      <div v-if=\"data.event && data.event.ts>=now-900\">Остання тривога за 15 хв · {{date(data.event.ts)}} · {{eventText}}</div>\n    </footer>\n  </main>\n</template>\n\n<script>\nexport default {\n  data() {\n    return {\n      now: Math.floor(Date.now()/1000),\n      metrics: [\n        {key:'pm25',title:'Концентрація PM2.5',source:'ADS1115 · A0 · ІМІТАЦІЯ',i:1,min:0,max:150,unit:'мкг/м³',score:'pm_score',alarm:'pm_alarm',color:'#49ddcc'},\n        {key:'noise',title:'Рівень шуму',source:'ADS1115 · A1 · ІМІТАЦІЯ',i:2,min:30,max:120,unit:'дБ',score:'noise_score',alarm:'noise_alarm',color:'#a9a4ff'},\n        {key:'temp',title:'Температура повітря',source:'DHT21 · ВИМІРЮВАННЯ',i:3,min:-40,max:80,unit:'°C',color:'#ffb86b'},\n        {key:'humidity',title:'Відносна вологість',source:'DHT21 · ВИМІРЮВАННЯ',i:4,min:0,max:100,unit:'%',color:'#66bfff'}\n      ]\n    }\n  },\n  mounted() { this.timer=setInterval(()=>{this.now=Math.floor(Date.now()/1000)},1000) },\n  unmounted() { clearInterval(this.timer) },\n  computed: {\n    data() { return this.msg?.payload || {} },\n    last() { return this.data.last },\n    online() { return this.last?.state==='online' && this.now-this.last.ts < 25 },\n    eventText() {\n      const e=this.data.event\n      return this.metrics.filter(m=>e[m.alarm]).map(m=>m.title+' · '+this.label(e[m.alarm],e[m.score])).join(' / ')\n    },\n    charts() {\n      const charts={}\n      for (const m of this.metrics) {\n        const valid=this.points.filter(p=>Number.isFinite(p[m.i]))\n        const values=valid.map(p=>p[m.i])\n        const low=Math.min(...values), high=Math.max(...values)\n        let min=m.min, max=m.max\n        if (!m.alarm && valid.length) {\n          const step=Math.max(0.5,Math.ceil((high-low)*0.6)/2)\n          min=Math.max(m.min,Math.min(m.max-4*step,Math.floor(((low+high)/2)/step)*step-2*step))\n          if (min+4*step<high) min=high-4*step\n          max=min+4*step\n        }\n        charts[m.key]={valid,low,high,min,max}\n      }\n      return charts\n    },\n    points() { return (this.data.points || []).filter(p=>p[0]>=this.now-900) }\n  },\n  methods: {\n    label(reason,score) {\n      return reason==='limit'?'Перевищення порога':reason==='spike'?'Різка зміна':score==null?'Заповнення вікна':'У межах порога'\n    },\n    fmt(v,m) { return Number.isFinite(v) ? v.toFixed(1).replace('.',',') : '—' },\n    range(m) {\n      const c=this.charts[m.key]\n      return c.valid.length ? this.fmt(c.low)+' / '+this.fmt(c.high) : '—'\n    },\n    tick(m,k) {\n      const {min,max}=this.charts[m.key]\n      return String(+(max-k*(max-min)/4).toFixed(1)).replace('.',',')\n    },\n    time(t) { return new Date(t*1000).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}) },\n    date(t) { return new Date(t*1000).toLocaleString('uk-UA') },\n    percent(m) { return 100*(this.last[m.key]-m.min)/(m.max-m.min) },\n    x(p) { return 440-376*Math.max(0,this.now-p[0])/900 },\n    y(p,m) { const {min,max}=this.charts[m.key]; return 144-132*(p[m.i]-min)/(max-min) },\n    line(m) {\n      return this.points.map((p,i,a)=>p[m.i]==null?'':(!i || a[i-1][m.i]==null || p[0]-a[i-1][0]>14?'M':'L')+this.x(p)+' '+this.y(p,m)).join(' ')\n    }\n  }\n}\n</script>\n\n<style>\n.city9{width:100%;max-width:1540px;box-sizing:border-box;container-type:inline-size;margin:auto;color:#edf5ff;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:12px}\n.city9 header,.city9 .delta,.city9 .history,.city9 .twin{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}\n.city9 small{color:var(--accent,#9bafca);letter-spacing:1.6px;font-size:11px;font-weight:650}\n.city9 h1{font-size:clamp(24px,3vw,34px);letter-spacing:-1px;margin:4px 0}\n.city9 h2{font-size:21px;margin:4px 0 0}\n.city9 .twin,.city9 section{background:#121e2e;border:1px solid #253549;border-radius:16px}\n.city9 .twin{margin:18px 0;padding:14px 20px;color:#bbcadc;justify-content:flex-start;gap:12px 26px}\n.city9 .twin b{color:#ff928b}\n.city9 .twin .on{color:#68e3ac}\n.city9 .meters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}\n.city9 section{padding:16px;min-width:0}\n.city9 svg{display:block;width:100%;fill:#a6bad1;font-size:12px}\n.city9 .dial{max-width:330px;margin:12px auto 18px;text-anchor:middle;font-size:14px}\n.city9 .dial path{fill:none;stroke-width:12;stroke-linecap:round}\n.city9 .value{font-size:46px;font-weight:650;fill:#f3f7ff}\n.city9 .delta{background:#1c2d41;padding:12px 16px;border-radius:9px;color:#d9e5f3}\n.city9 .delta b{font-size:19px;color:var(--accent)}\n.city9 .delta.high,.city9 .high b{color:#ffb1ac;background:#44232f}\n.city9 .history,.city9 footer{color:#9eb1c8;font-size:13px;margin:18px 0 8px}\n.city9 circle:hover{r:5}\n.city9 .plot{font-size:17px}\n.city9 .delta{min-height:50px;box-sizing:border-box}\n@container (max-width:1300px){\n  .city9 h2{font-size:18px}\n  .city9 small{font-size:10px;letter-spacing:1px}\n  .city9 .delta{font-size:13px;gap:4px;padding:9px}\n  .city9 .delta b{font-size:15px}\n  .city9 .plot{font-size:19px}\n}\n@container (max-width:1060px){.city9 .meters{grid-template-columns:repeat(2,minmax(0,1fr))}}\n@container (max-width:560px){.city9 .meters{grid-template-columns:1fr}.city9{padding:0}.city9 section{padding:14px}}\n</style>",
+        "storeOutMessages": false,
+        "passthru": false,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 910,
+        "y": 100,
+        "wires": [
+            []
+        ]
+    }
+]
